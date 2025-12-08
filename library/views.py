@@ -1,17 +1,18 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from .models import Author, Book, Member, Loan
-from .serializers import AuthorSerializer, BookSerializer, MemberSerializer, LoanSerializer
+from .serializers import AuthorSerializer, BookSerializer, MemberSerializer, LoanSerializer, ExtendDueDateSerializer
 from rest_framework.decorators import action
 from django.utils import timezone
 from .tasks import send_loan_notification
+from django.db.models import Count
 
 class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
 
 class BookViewSet(viewsets.ModelViewSet):
-    queryset = Book.objects.all()
+    queryset = Book.objects.all().select_related("author")
     serializer_class = BookSerializer
 
     @action(detail=True, methods=['post'])
@@ -48,7 +49,20 @@ class BookViewSet(viewsets.ModelViewSet):
 class MemberViewSet(viewsets.ModelViewSet):
     queryset = Member.objects.all()
     serializer_class = MemberSerializer
+    
+    @action(detail=False, methods=["get"], url_path="top-active")
+    def top_active(self, request):
+        qs = self.queryset.annotate(total_loans=Count("loans")).order_by("-total_loans")[:5]
+        return Response(ActiveMemberSerializers(qs, many=True).data, 200)
 
 class LoanViewSet(viewsets.ModelViewSet):
     queryset = Loan.objects.all()
     serializer_class = LoanSerializer
+    
+    @action(detail=True, methods=['patch'], serializer_class=ExtendDueDateSerializer)
+    def extend_due_date(self, request, pk=None):
+        loan = self.get_object()
+        serializer = self.serializer_class(loan, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, 200)

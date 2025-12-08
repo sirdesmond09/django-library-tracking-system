@@ -48,8 +48,6 @@ celerybeat-schedule
 celerybeat.pid
 
 # Environment variables
-.env
-.env.*
 
 # Docker
 *.log
@@ -59,7 +57,6 @@ Dockerfile.debug
 Dockerfile.prod
 
 # IDEs and editors
-.vscode/
 .idea/
 *.sublime-project
 *.sublime-workspace
@@ -101,3 +98,5 @@ dmypy.json
 *.bak
 *.tmp
 *.temp
+node_modules
+.env
